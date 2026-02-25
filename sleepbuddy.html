@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sleep Buddy ✨</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-in { animation: fadeIn 0.5s ease-out; }
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+        .animate-bounce { animation: bounce 1s infinite; }
+    </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-purple-400 via-pink-400 to-blue-400">
+    <div id="app" class="p-6"></div>
+
+    <script>
+        // State management
+        let state = {
+            userName: '',
+            hasName: false,
+            sleepHours: '',
+            showResponse: false,
+            sleepHistory: [],
+            currentDate: '',
+            dayOfWeek: '',
+            isWeekend: false
+        };
+
+        // Motivational quotes
+        const quotes = [
+            "you're literally amazing for even trying 💫",
+            "small steps are still steps forward ✨",
+            "be proud of yourself for getting through today 🌟",
+            "you're doing better than you think 💙",
+            "progress over perfection, always 🌈",
+            "your efforts matter, even the tiny ones 💪",
+            "you survived 100% of your worst days 🎯",
+            "rest is productive too, remember that 🌙",
+            "you're worthy of good things ⭐",
+            "keep going, you're closer than yesterday 🚀"
+        ];
+
+        // Initialize app
+        function init() {
+            const savedName = localStorage.getItem('sleepBuddyName');
+            const savedHistory = localStorage.getItem('sleepHistory');
+            
+            if (savedName) {
+                state.userName = savedName;
+                state.hasName = true;
+            }
+            
+            if (savedHistory) {
+                state.sleepHistory = JSON.parse(savedHistory);
+            }
+
+            updateDateTime();
+            render();
+        }
+
+        // Update date and time
+        function updateDateTime() {
+            const now = new Date();
+            const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+            const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+            
+            state.dayOfWeek = days[now.getDay()];
+            state.isWeekend = state.dayOfWeek === 'Saturday' || state.dayOfWeek === 'Sunday';
+            state.currentDate = `${state.dayOfWeek}, ${months[now.getMonth()]} ${now.getDate()}`;
+        }
+
+        // Save name
+        function saveName() {
+            const input = document.getElementById('nameInput');
+            if (input.value.trim()) {
+                state.userName = input.value.trim();
+                state.hasName = true;
+                localStorage.setItem('sleepBuddyName', state.userName);
+                render();
+            }
+        }
+
+        // Log sleep
+        function logSleep() {
+            const hours = parseFloat(state.sleepHours);
+            if (hours >= 0 && hours <= 24) {
+                const newEntry = {
+                    date: state.currentDate,
+                    hours: hours,
+                    timestamp: new Date().toISOString()
+                };
+                
+                state.sleepHistory = [newEntry, ...state.sleepHistory].slice(0, 30);
+                localStorage.setItem('sleepHistory', JSON.stringify(state.sleepHistory));
+                state.showResponse = true;
+                render();
+            }
+        }
+
+        // Reset for new entry
+        function resetForToday() {
+            state.sleepHours = '';
+            state.showResponse = false;
+            render();
+        }
+
+        // Calculate sleep debt
+        function calculateSleepDebt() {
+            const now = new Date();
+            const last7Days = state.sleepHistory.filter(entry => {
+                const entryDate = new Date(entry.timestamp);
+                const daysDiff = Math.floor((now - entryDate) / (1000 * 60 * 60 * 24));
+                return daysDiff < 7;
+            });
+
+            const totalHours = last7Days.reduce((sum, e) => sum + e.hours, 0);
+            const daysLogged = last7Days.length;
+            const idealHours = daysLogged * 7;
+            const debt = Math.max(0, idealHours - totalHours);
+
+            const saturdayEntry = state.sleepHistory.find(entry => {
+                const entryDate = new Date(entry.timestamp);
+                const daysDiff = Math.floor((now - entryDate) / (1000 * 60 * 60 * 24));
+                return entryDate.getDay() === 6 && daysDiff === 0;
+            });
+
+            return {
+                debt: debt,
+                daysLogged: daysLogged,
+                totalHours: totalHours,
+                average: daysLogged > 0 ? totalHours / daysLogged : 0,
+                saturdayHours: saturdayEntry ? saturdayEntry.hours : 0,
+                hasSaturdayData: !!saturdayEntry
+            };
+        }
+
+        // Get sleep response
+        function getSleepResponse() {
+            const hours = parseFloat(state.sleepHours);
+            const name = state.userName;
+            
+            const responses = {
+                excellent: [
+                    `WOOHOO ${name}!! 🎉 you crushed it! look at you getting proper rest!!`,
+                    `YASSS ${name}!! 🌟 that's what i'm talking about! you're taking care of yourself!!`,
+                    `${name} you absolute legend!! 💪 7+ hours? you're winning at life rn!!`
+                ],
+                good: [
+                    `hey ${name}! 💚 that's pretty solid! you gave your body some good rest!`,
+                    `nice one ${name}! 😊 6+ hours is really good! you're doing great!`,
+                    `${name}!! ✨ look at you getting decent sleep! keep this up!`
+                ],
+                decent: [
+                    `hey ${name} 🫂 5+ hours isn't bad! you still got some rest in!`,
+                    `${name}! 💫 it's okay! at least you slept! that counts for something!`,
+                    `${name}, you tried! 💪 better than nothing! be proud!`
+                ],
+                rough: [
+                    `oh ${name} 🫂 4-5 hours is tough, but you STILL showed up today! that's strength!`,
+                    `${name} 💙 i see you trying! even with little sleep, you're here! that's amazing!`,
+                    `hey ${name} ✨ rough night but you're still going! i'm proud of you!`
+                ],
+                veryRough: [
+                    `oh no ${name} 😢 but wait... you're STILL HERE! that's incredible honestly!`,
+                    `${name} 🫂 okay that's really tough, but you got through today! that takes serious courage!`,
+                    `${name}!! 💙 listen to me - you functioning on minimal sleep? you're a superhero!`
+                ],
+                weekend: [
+                    `yesss ${name}!! 😴 it's the weekend! you NEEDED this rest! enjoy it guilt-free!`,
+                    `${name}!! 🎉 weekend sleep hits different! you earned every minute of it!`,
+                    `look at ${name} catching up on sleep!! 💙 weekends are made for this!`
+                ]
+            };
+
+            let category;
+            if (state.isWeekend && hours >= 7) category = 'weekend';
+            else if (hours >= 7) category = 'excellent';
+            else if (hours >= 6) category = 'good';
+            else if (hours >= 5) category = 'decent';
+            else if (hours >= 4) category = 'rough';
+            else category = 'veryRough';
+
+            const arr = responses[category];
+            return arr[Math.floor(Math.random() * arr.length)];
+        }
+
+        // Get additional message
+        function getAdditionalMessage() {
+            const hours = parseFloat(state.sleepHours);
+            const messages = {
+                excellent: ["keep this energy! your body is literally thanking you rn! 🙌", "you're setting such a good example! amazing work! ✨"],
+                good: ["you're taking care of yourself and it shows! 🌟", "consistency is key and you're doing it! proud of you! 💪"],
+                decent: ["hey, you still functioned today right? that's impressive! 💙", "every hour of sleep counts! you got this! 🌙"],
+                rough: ["tomorrow's a new day! maybe try to rest a bit earlier? no judgment tho! 🫂", "you're stronger than you know! 💪"],
+                veryRough: ["please try to rest tonight if you can! you deserve it so much! 🌙", "be extra kind to yourself today! 🫂"]
+            };
+
+            let category;
+            if (hours >= 7) category = 'excellent';
+            else if (hours >= 6) category = 'good';
+            else if (hours >= 5) category = 'decent';
+            else if (hours >= 4) category = 'rough';
+            else category = 'veryRough';
+
+            const arr = messages[category];
+            return arr[Math.floor(Math.random() * arr.length)];
+        }
+
+        // Get week progress message
+        function getWeekProgressMessage() {
+            const dayIndex = new Date().getDay();
+            
+            const messages = {
+                1: { emoji: '🌱', message: "just started the week! you got this! 💪", days: 4, reminder: "fresh start! you're gonna crush this week! 💪" },
+                2: { emoji: '🌿', message: "two days down! keep going! 🌟", days: 3, reminder: "you're doing amazing! keep that energy going! ✨" },
+                3: { emoji: '🌻', message: "halfway there bestie!! 🎯", days: 2, reminder: "over the hump! downhill from here bestie! 🎯" },
+                4: { emoji: '🌈', message: "almost there! one more day! ✨", days: 1, reminder: "SO close! you can literally taste the weekend! 🌟" },
+                5: { emoji: '🎉', message: "YOU MADE IT!! weekend is here! 🎉", days: 0, reminder: "" }
+            };
+
+            return messages[dayIndex];
+        }
+
+        // Render function
+        function render() {
+            const app = document.getElementById('app');
+
+            if (!state.hasName) {
+                app.innerHTML = `
+                    <div class="max-w-md mx-auto bg-white rounded-3xl shadow-2xl p-8 text-center animate-in">
+                        <div class="text-6xl mb-6 animate-bounce">👋</div>
+                        <h1 class="text-3xl font-bold text-gray-800 mb-4">hey there, friend!</h1>
+                        <p class="text-gray-600 mb-6 text-lg">
+                            welcome to your happy place! i'm here to cheer you on every single day, no matter how much sleep you got 💙
+                        </p>
+                        <p class="text-gray-700 mb-4 font-medium">what should i call you?</p>
+                        <input
+                            type="text"
+                            id="nameInput"
+                            placeholder="your name..."
+                            class="w-full p-4 border-2 border-purple-300 rounded-2xl text-lg mb-4 focus:outline-none focus:border-purple-500"
+                            onkeypress="if(event.key === 'Enter') saveName()"
+                        />
+                        <button
+                            onclick="saveName()"
+                            class="w-full bg-gradient-to-r from-purple-500 to-pink-500 text-white py-4 rounded-2xl text-lg font-semibold hover:shadow-lg transition"
+                        >
+                            let's go! ✨
+                        </button>
+                    </div>
+                `;
+                return;
+            }
+
+            const debt = calculateSleepDebt();
+            const progressMsg = getWeekProgressMessage();
+            const randomQuote = quotes[Math.floor(Math.random() * quotes.length)];
+
+            let mainContent = '';
+
+            // Header
+            mainContent += `
+                <div class="max-w-2xl mx-auto">
+                    <div class="bg-white rounded-3xl shadow-xl p-8 mb-6 text-center animate-in">
+                        <div class="flex items-center justify-center gap-2 mb-4">
+                            <span class="text-purple-500 text-3xl">🌙</span>
+                            <h1 class="text-4xl font-bold text-gray-800">sleep buddy</h1>
+                            <span class="text-pink-500 text-3xl">✨</span>
+                        </div>
+                        <p class="text-gray-600 text-lg">your daily cheerleader 💜</p>
+                        <div class="mt-4 text-purple-600 font-medium text-xl">${state.currentDate}</div>
+                        ${state.isWeekend ? '<div class="mt-2 inline-block bg-green-100 text-green-700 px-4 py-2 rounded-full font-semibold">🎉 it\'s the weekend! sleep in guilt-free!</div>' : ''}
+                    </div>
+            `;
+
+            // Week progress (Mon-Thu only)
+            if (state.dayOfWeek !== 'Friday' && !state.isWeekend && progressMsg) {
+                mainContent += `
+                    <div class="bg-gradient-to-r from-indigo-100 to-purple-100 rounded-3xl shadow-xl p-6 mb-6 animate-in">
+                        <div class="text-center">
+                            <div class="text-5xl mb-3">${progressMsg.emoji}</div>
+                            <p class="text-2xl font-bold text-gray-800 mb-2">${progressMsg.message}</p>
+                            ${progressMsg.days > 0 ? `
+                                <p class="text-gray-600 text-lg mb-3">${progressMsg.days} more ${progressMsg.days === 1 ? 'day' : 'days'} & it's chill time! 💜</p>
+                                <div class="bg-white rounded-2xl p-4 mt-3">
+                                    <p class="text-gray-700 font-medium">💙 daily reminder</p>
+                                    <p class="text-gray-600 text-sm mt-1">${progressMsg.reminder}</p>
+                                </div>
+                            ` : ''}
+                        </div>
+                    </div>
+                `;
+            }
+
+            // Friday Report
+            if (state.dayOfWeek === 'Friday' && debt.daysLogged > 0) {
+                mainContent += `
+                    <div class="bg-gradient-to-r from-yellow-100 to-orange-100 rounded-3xl shadow-xl p-6 mb-6 border-4 border-yellow-400 animate-in">
+                        <div class="text-center mb-4">
+                            <div class="text-5xl mb-2">🎉</div>
+                            <h3 class="text-2xl font-bold text-gray-800">IT'S FRIDAY ${state.userName.toUpperCase()}!!</h3>
+                            <p class="text-gray-600 text-lg mt-2">let's see how this week went! 📊</p>
+                        </div>
+                        
+                        <div class="bg-white rounded-2xl p-5 mb-4 shadow-md">
+                            <p class="text-center text-lg font-bold text-purple-700 mb-3">last 7 days sleep 💤</p>
+                            <div class="space-y-2">
+                                <div class="flex justify-between items-center p-2 bg-purple-50 rounded-lg">
+                                    <span class="text-gray-700">📅 days tracked:</span>
+                                    <span class="font-bold text-purple-600 text-lg">${debt.daysLogged} days</span>
+                                </div>
+                                <div class="flex justify-between items-center p-2 bg-blue-50 rounded-lg">
+                                    <span class="text-gray-700">😴 total hours:</span>
+                                    <span class="font-bold text-blue-600 text-lg">${debt.totalHours.toFixed(1)} hrs</span>
+                                </div>
+                                <div class="flex justify-between items-center p-2 bg-indigo-50 rounded-lg">
+                                    <span class="text-gray-700">📊 daily average:</span>
+                                    <span class="font-bold text-indigo-600 text-lg">${debt.average.toFixed(1)} hrs</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        ${debt.debt > 0 ? `
+                            <div class="bg-gradient-to-br from-orange-50 to-red-50 border-3 border-orange-400 rounded-2xl p-5 shadow-lg">
+                                <div class="text-center mb-3">
+                                    <p class="text-3xl mb-2">😴</p>
+                                    <p class="font-bold text-orange-800 text-xl mb-2">sleep debt (last 7 days)</p>
+                                    <p class="text-5xl font-black text-orange-600 mb-3">${debt.debt.toFixed(1)} hrs</p>
+                                </div>
+                                
+                                <div class="bg-white rounded-xl p-4 mb-3">
+                                    <p class="text-center font-bold text-gray-800 mb-3 text-lg">💡 weekend recovery plan</p>
+                                    <p class="text-center text-sm text-gray-600 mb-3">(only Saturday night - Sunday is prep for Monday!)</p>
+                                    
+                                    ${debt.debt <= 8 ? `
+                                        <div class="bg-green-50 border-2 border-green-300 rounded-lg p-3 mb-2">
+                                            <p class="text-center font-bold text-green-700">✨ catch up on Saturday!</p>
+                                            <p class="text-center text-gray-700 text-lg mt-2">
+                                                get <span class="font-bold text-green-600 text-xl">${(7 + debt.debt).toFixed(1)} hours</span> Saturday night
+                                            </p>
+                                            <p class="text-center text-sm text-gray-600 mt-1">(7hrs normal + ${debt.debt.toFixed(1)}hrs catch-up)</p>
+                                        </div>
+                                        <p class="text-center text-gray-700 mt-2">totally doable! you'll feel amazing! 🌟</p>
+                                    ` : `
+                                        <div class="bg-yellow-50 border-2 border-yellow-400 rounded-lg p-3 mb-3">
+                                            <p class="text-center font-bold text-yellow-800">⚠️ can't catch up fully in one night!</p>
+                                            <p class="text-center text-gray-700 mt-2">
+                                                <span class="font-bold text-yellow-700">ideal Saturday:</span> ${Math.min(12, 7 + debt.debt).toFixed(1)} hrs
+                                            </p>
+                                            <p class="text-center text-sm text-gray-600">(would need ${debt.debt.toFixed(1)} extra hrs but that's too much!)</p>
+                                        </div>
+                                        <div class="bg-blue-50 border-2 border-blue-300 rounded-lg p-3">
+                                            <p class="text-center font-bold text-blue-700">💙 realistic Saturday goal</p>
+                                            <p class="text-center text-gray-700 text-lg mt-2">
+                                                get <span class="font-bold text-blue-600 text-xl">${Math.min(11, 7 + debt.debt / 2).toFixed(1)} hours</span>
+                                            </p>
+                                            <p class="text-center text-sm text-gray-600 mt-1">(covers ${Math.min(100, (debt.debt / 2 / debt.debt * 100)).toFixed(0)}% of debt)</p>
+                                        </div>
+                                        <p class="text-center text-gray-700 mt-3 text-sm">can't catch up fully? no stress! partial recovery still helps tons! 💪</p>
+                                    `}
+                                </div>
+                                <p class="text-center text-gray-700 font-medium">hey ${state.userName}, you worked hard! rest up Saturday night! 💙</p>
+                            </div>
+                        ` : `
+                            <div class="bg-gradient-to-br from-green-50 to-emerald-50 border-3 border-green-400 rounded-2xl p-5 shadow-lg">
+                                <div class="text-center">
+                                    <p class="text-6xl mb-3">🏆</p>
+                                    <p class="font-bold text-green-800 text-2xl mb-2">PERFECT WEEK ${state.userName.toUpperCase()}!!</p>
+                                    <p class="text-gray-700 text-lg mb-3">zero sleep debt! you got enough rest all week! 🎉</p>
+                                    <div class="bg-white rounded-xl p-3">
+                                        <p class="text-gray-700 font-medium">just keep doing what you're doing! 💚✨</p>
+                                        <p class="text-sm text-gray-600 mt-2">enjoy your well-deserved weekend! you earned it! 🌟</p>
+                                    </div>
+                                </div>
+                            </div>
+                        `}
+                    </div>
+                `;
+            }
+
+            // Weekend tracker
+            if (state.isWeekend && debt.daysLogged > 0) {
+                mainContent += `
+                    <div class="bg-gradient-to-r from-orange-100 to-pink-100 rounded-3xl shadow-xl p-6 mb-6 border-4 border-orange-300 animate-in">
+                        <div class="flex items-center justify-center gap-2 mb-4">
+                            <div class="text-4xl">📊</div>
+                            <h3 class="text-2xl font-bold text-gray-800">
+                                ${state.dayOfWeek === 'Saturday' ? 'weekend sleep tracker!' : 'week wrap-up!'}
+                            </h3>
+                        </div>
+                        
+                        <div class="bg-white rounded-2xl p-5 mb-4 shadow-md">
+                            <p class="text-center text-lg font-bold text-purple-700 mb-3">last 7 days stats ✨</p>
+                            <div class="space-y-2">
+                                <div class="flex justify-between items-center p-2 bg-purple-50 rounded-lg">
+                                    <span class="text-gray-700">📅 days tracked:</span>
+                                    <span class="font-bold text-purple-600 text-lg">${debt.daysLogged} days</span>
+                                </div>
+                                <div class="flex justify-between items-center p-2 bg-blue-50 rounded-lg">
+                                    <span class="text-gray-700">😴 total sleep:</span>
+                                    <span class="font-bold text-blue-600 text-lg">${debt.totalHours.toFixed(1)} hrs</span>
+                                </div>
+                                <div class="flex justify-between items-center p-2 bg-indigo-50 rounded-lg">
+                                    <span class="text-gray-700">📊 daily average:</span>
+                                    <span class="font-bold text-indigo-600 text-lg">${debt.average.toFixed(1)} hrs/day</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        ${debt.debt > 0 ? `
+                            <div class="bg-gradient-to-br from-orange-50 to-pink-50 border-3 border-orange-400 rounded-2xl p-5 shadow-lg mb-4">
+                                <div class="text-center mb-3">
+                                    <p class="text-3xl mb-2">💤</p>
+                                    <p class="font-bold text-orange-800 text-xl mb-2">current sleep debt</p>
+                                    <p class="text-4xl font-black text-orange-600 mb-3">${debt.debt.toFixed(1)} hours</p>
+                                </div>
+                            </div>
+
+                            ${state.dayOfWeek === 'Saturday' && !debt.hasSaturdayData ? `
+                                <div class="bg-white rounded-xl p-4 mb-3">
+                                    <p class="text-center font-bold text-gray-800 mb-2 text-lg">💡 tonight's goal</p>
+                                    <p class="text-center text-sm text-gray-600 mb-3">(catch up on Saturday night - Sunday is for prep!)</p>
+                                    
+                                    ${debt.debt <= 8 ? `
+                                        <div class="bg-green-50 border-2 border-green-300 rounded-lg p-3">
+                                            <p class="text-center font-bold text-green-700">✨ you can catch up tonight!</p>
+                                            <p class="text-center text-gray-700 text-lg mt-2">
+                                                get <span class="font-bold text-green-600 text-xl">${(7 + debt.debt).toFixed(1)} hours</span> tonight
+                                            </p>
+                                            <p class="text-center text-sm text-gray-600 mt-1">(7hrs normal + ${debt.debt.toFixed(1)}hrs catch-up = zero debt!)</p>
+                                        </div>
+                                    ` : `
+                                        <div class="bg-yellow-50 border-2 border-yellow-400 rounded-lg p-3 mb-2">
+                                            <p class="text-center font-bold text-yellow-800">⚠️ big debt - can't catch up fully tonight</p>
+                                            <p class="text-center text-sm text-gray-600 mt-1">(would need ${(7 + debt.debt).toFixed(1)} hrs - that's too much!)</p>
+                                        </div>
+                                        <div class="bg-blue-50 border-2 border-blue-300 rounded-lg p-3">
+                                            <p class="text-center font-bold text-blue-700">💙 realistic goal for tonight</p>
+                                            <p class="text-center text-gray-700 text-lg mt-2">
+                                                get <span class="font-bold text-blue-600 text-xl">${Math.min(11, 7 + debt.debt / 2).toFixed(1)} hours</span>
+                                            </p>
+                                            <p class="text-center text-sm text-gray-600 mt-1">(covers ~${Math.min(100, (debt.debt / 2 / debt.debt * 100)).toFixed(0)}% of debt)</p>
+                                        </div>
+                                    `}
+                                </div>
+                            ` : ''}
+
+                            ${state.dayOfWeek === 'Saturday' && debt.hasSaturdayData ? `
+                                <div class="bg-white rounded-xl p-4 mb-3">
+                                    <p class="text-center font-bold text-gray-800 mb-2">😴 Saturday night update</p>
+                                    <div class="bg-purple-50 border-2 border-purple-300 rounded-lg p-3 mb-2">
+                                        <p class="text-center text-gray-700">
+                                            you slept <span class="font-bold text-purple-600 text-lg">${debt.saturdayHours.toFixed(1)} hours</span> last night!
+                                        </p>
+                                    </div>
+                                    ${debt.saturdayHours >= 7 + debt.debt ? `
+                                        <p class="text-center text-green-700 font-medium">🎉 amazing! you caught up completely! debt cleared! 💚</p>
+                                    ` : debt.saturdayHours >= 7 ? `
+                                        <p class="text-center text-blue-700">
+                                            good job! you got ${(debt.saturdayHours - 7).toFixed(1)}hrs extra! 
+                                            ${(debt.debt - (debt.saturdayHours - 7)).toFixed(1)}hrs debt remaining 💙
+                                        </p>
+                                    ` : `
+                                        <p class="text-center text-orange-700">still some debt remaining - try to rest well today! 🫂</p>
+                                    `}
+                                </div>
+                            ` : ''}
+
+                            ${state.dayOfWeek === 'Sunday' ? `
+                                <div class="bg-white rounded-xl p-4">
+                                    <p class="text-center font-bold text-gray-800 mb-2">📅 Sunday reminder</p>
+                                    <div class="bg-indigo-50 border-2 border-indigo-300 rounded-lg p-3">
+                                        <p class="text-center text-gray-700">
+                                            tonight is prep for Monday - aim for your normal <span class="font-bold text-indigo-600">7 hours</span>
+                                        </p>
+                                        <p class="text-center text-sm text-gray-600 mt-2">
+                                            (don't try to catch up Sunday night - you need good sleep for the week ahead!)
+                                        </p>
+                                    </div>
+                                    ${debt.debt > 0 ? `
+                                        <p class="text-center text-sm text-gray-600 mt-3">
+                                            remaining debt: ${debt.debt.toFixed(1)}hrs - aim for better sleep this coming week! 💪
+                                        </p>
+                                    ` : ''}
+                                </div>
+                            ` : ''}
+                        ` : `
+                            <div class="bg-gradient-to-br from-green-50 to-emerald-50 border-3 border-green-400 rounded-2xl p-5 shadow-lg">
+                                <div class="text-center">
+                                    <p class="text-5xl mb-3">🎉</p>
+                                    <p class="font-bold text-green-800 text-2xl mb-2">ZERO DEBT ${state.userName.toUpperCase()}!!</p>
+                                    <p class="text-gray-700 text-lg mb-3">you're all caught up! amazing work! 💚</p>
+                                    <div class="bg-white rounded-xl p-3">
+                                        <p class="text-gray-700 font-medium">keep this energy going! your body loves you for this! ✨</p>
+                                    </div>
+                                </div>
+                            </div>
+                        `}
+                    </div>
+                `;
+            }
+
+            // Quote card
+            mainContent += `
+                <div class="bg-gradient-to-r from-yellow-200 to-pink-200 rounded-3xl shadow-xl p-6 mb-6 text-center animate-in">
+                    <span class="text-yellow-600 text-3xl">⭐</span>
+                    <p class="text-xl font-medium text-gray-800 italic">"${randomQuote}"</p>
+                </div>
+            `;
+
+            // Sleep input or response
+            if (!state.showResponse) {
+                mainContent += `
+                    <div class="bg-white rounded-3xl shadow-xl p-8 animate-in">
+                        <h2 class="text-2xl font-bold text-gray-800 mb-6 text-center">
+                            hey ${state.userName}! 👋 how'd you sleep?
+                        </h2>
+                        <div class="mb-6">
+                            <label class="block text-gray-700 text-lg mb-3 font-medium">
+                                how many hours did you get?
+                            </label>
+                            <div class="flex gap-3">
+                                <input
+                                    type="number"
+                                    id="sleepInput"
+                                    value="${state.sleepHours}"
+                                    oninput="state.sleepHours = this.value"
+                                    onkeypress="if(event.key === 'Enter') logSleep()"
+                                    placeholder="enter hours..."
+                                    step="0.5"
+                                    min="0"
+                                    max="24"
+                                    class="flex-1 p-4 border-2 border-purple-300 rounded-2xl text-lg focus:outline-none focus:border-purple-500"
+                                />
+                                <button
+                                    onclick="logSleep()"
+                                    class="bg-gradient-to-r from-purple-500 to-pink-500 text-white px-8 py-4 rounded-2xl text-lg font-semibold hover:shadow-lg transition"
+                                >
+                                    tell me! 💫
+                                </button>
+                            </div>
+                        </div>
+                        <p class="text-gray-500 text-sm text-center">
+                            no judgment here! just want to cheer you on 💙
+                        </p>
+                    </div>
+                `;
+            } else {
+                const hours = parseFloat(state.sleepHours);
+                mainContent += `
+                    <div class="bg-white rounded-3xl shadow-xl p-8 animate-in">
+                        <div class="text-center mb-6">
+                            <div class="text-6xl mb-4">
+                                ${hours >= 7 ? '🎉' : hours >= 5 ? '💪' : '🫂'}
+                            </div>
+                            <div class="bg-gradient-to-r from-purple-100 to-pink-100 rounded-2xl p-6 mb-4">
+                                <p class="text-2xl font-bold text-gray-800 mb-2">${getSleepResponse()}</p>
+                                <p class="text-lg text-gray-700">${getAdditionalMessage()}</p>
+                            </div>
+                            
+                            ${hours < 5 ? `
+                                <div class="bg-blue-50 border-2 border-blue-200 rounded-2xl p-4 mb-4">
+                                    <span class="text-blue-600 text-2xl">☕</span>
+                                    <p class="text-gray-700 mt-2">
+                                        hey, it's totally okay! you still showed up today and that's what matters! 
+                                        maybe grab some water or a healthy snack? 💙
+                                    </p>
+                                </div>
+                            ` : ''}
+
+                            ${hours >= 7 ? `
+                                <div class="bg-green-50 border-2 border-green-200 rounded-2xl p-4 mb-4">
+                                    <span class="text-green-600 text-2xl">💚</span>
+                                    <p class="text-gray-700 mt-2">
+                                        you're literally glowing rn! this is what self-care looks like! keep it up! ✨
+                                    </p>
+                                </div>
+                            ` : ''}
+
+                            <button
+                                onclick="resetForToday()"
+                                class="bg-gradient-to-r from-purple-500 to-pink-500 text-white px-8 py-4 rounded-2xl text-lg font-semibold hover:shadow-lg transition"
+                            >
+                                thanks buddy! 💜
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }
+
+            // Sleep history
+            if (state.sleepHistory.length > 0) {
+                mainContent += `
+                    <div class="bg-white rounded-3xl shadow-xl p-8 mt-6 animate-in">
+                        <h3 class="text-2xl font-bold text-gray-800 mb-4 text-center">your sleep journey 📊</h3>
+                        <div class="space-y-3">
+                            ${state.sleepHistory.slice(0, 7).map(entry => `
+                                <div class="p-4 rounded-2xl flex justify-between items-center ${
+                                    entry.hours >= 7 ? 'bg-green-100 border-2 border-green-300' :
+                                    entry.hours >= 5 ? 'bg-blue-100 border-2 border-blue-300' :
+                                    'bg-orange-100 border-2 border-orange-300'
+                                }">
+                                    <span class="font-medium text-gray-700">${entry.date}</span>
+                                    <span class="font-bold text-lg">
+                                        ${entry.hours} hrs ${entry.hours >= 7 ? '🌟' : entry.hours >= 5 ? '💪' : '🫂'}
+                                    </span>
+                                </div>
+                            `).join('')}
+                        </div>
+                        <div class="mt-4 text-center text-gray-600">
+                            <p class="font-medium">
+                                last 7 days avg: ${(state.sleepHistory.slice(0, 7).reduce((sum, e) => sum + e.hours, 0) / Math.min(state.sleepHistory.length, 7)).toFixed(1)} hours
+                            </p>
+                            <p class="text-sm mt-2">you're doing great! every day is progress! 💙</p>
+                        </div>
+                    </div>
+                `;
+            }
+
+            // Footer
+            mainContent += `
+                <div class="text-center mt-8 text-white">
+                    <p class="text-lg font-medium">you're not alone, ${state.userName} 💙</p>
+                    <p class="text-sm opacity-90 mt-2">we're in this together, one day at a time ✨</p>
+                </div>
+            </div>
+            `;
+
+            app.innerHTML = mainContent;
+        }
+
+        // Initialize app
+        init();
+    </script>
+</body>
+</html>
